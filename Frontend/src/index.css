@@ -1,0 +1,26 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-background text-textPrimary antialiased selection:bg-accentCyan selection:text-background;
+    margin: 0;
+    font-family: 'Inter', sans-serif;
+  }
+}
+
+@layer components {
+  .glass-panel {
+    @apply bg-panel/80 border border-white/5 shadow-lg backdrop-blur-md;
+  }
+  .card-hover {
+    @apply transition-transform duration-300 hover:-translate-y-1 hover:shadow-[0_4px_20px_rgba(0,229,255,0.05)];
+  }
+  .active-tab {
+    @apply text-accentCyan border-b-2 border-accentCyan;
+  }
+  .inactive-tab {
+    @apply text-textSecondary hover:text-textPrimary transition-colors border-b-2 border-transparent;
+  }
+}

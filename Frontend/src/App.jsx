@@ -1,15 +1,17 @@
 import React, { useState } from 'react';
 import DashboardLayout from './features/dashboard/DashboardLayout';
 import DataIngestionLayout from './features/dataIngestion/DataIngestionLayout';
+import OceanographicLayout from './features/oceanographicAnalysis/OceanographicLayout';
 
 function App() {
-  const [activePage, setActivePage] = useState('Data Ingestion');
+  const [activePage, setActivePage] = useState('Oceanographic');
 
   return (
     <div className="min-h-screen bg-[#040D1D] text-textPrimary font-sans">
       {activePage === 'Dashboard' && <DashboardLayout onNavigate={setActivePage} />}
       {activePage === 'Data Ingestion' && <DataIngestionLayout onNavigate={setActivePage} />}
-      {activePage !== 'Dashboard' && activePage !== 'Data Ingestion' && (
+      {activePage === 'Oceanographic' && <OceanographicLayout onNavigate={setActivePage} />}
+      {activePage !== 'Dashboard' && activePage !== 'Data Ingestion' && activePage !== 'Oceanographic' && (
         <div className="flex flex-col items-center justify-center min-h-screen animate-in fade-in">
             <h1 className="text-2xl text-accentCyan mb-4">Module '{activePage}' is under construction</h1>
             <button onClick={() => setActivePage('Dashboard')} className="px-4 py-2 bg-[#0A1F3D] hover:bg-white/5 border border-white/10 rounded-lg text-textPrimary transition-colors">

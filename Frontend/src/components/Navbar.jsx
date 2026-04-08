@@ -1,7 +1,7 @@
 import React from 'react';
 import { 
   Waves, LayoutDashboard, Database, Droplets, Fish, 
-  Map, GitCompareArrows, FileText, Bell, User 
+  Map, GitCompareArrows, FileText, Bell, User, Search
 } from 'lucide-react';
 
 const NavItem = ({ icon: Icon, label, active, onClick }) => (
@@ -27,6 +27,7 @@ export default function Navbar({ activePage = 'Dashboard', onNavigate }) {
     { icon: Map, label: 'Spatial Mapping & GIS', active: activePage === 'Spatial Mapping & GIS' },
     { icon: GitCompareArrows, label: 'Cross-Module Analysis', active: activePage === 'Cross-Module Analysis' },
     { icon: FileText, label: 'Reports', active: activePage === 'Reports' },
+    { icon: Search, label: 'Dataset Search', active: activePage === 'Dataset Search' },
   ];
 
   return (

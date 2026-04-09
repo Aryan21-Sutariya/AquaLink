@@ -1,0 +1,113 @@
+# Backend/speciesId/groq_service.py
+# Calls Groq's LLM (llama-3.3-70b-versatile) to generate structured species
+# profile data. Results are cached in-memory so the same species is only
+# fetched once per server session.
+
+import json
+import logging
+import os
+from functools import lru_cache
+
+from dotenv import load_dotenv
+from groq import Groq
+
+load_dotenv()
+logger = logging.getLogger(__name__)
+
+# ── Groq client (lazy init) ───────────────────────────────────────────────────
+_client = None
+
+def _get_client() -> Groq:
+    global _client
+    if _client is None:
+        api_key = os.getenv("GROQ_API_KEY", "")
+        if not api_key or api_key == "your_groq_api_key_here":
+            raise ValueError(
+                "GROQ_API_KEY is not set. "
+                "Add your key to Backend/speciesId/.env"
+            )
+        _client = Groq(api_key=api_key)
+    return _client
+
+
+# ── Prompt ────────────────────────────────────────────────────────────────────
+_SYSTEM_PROMPT = """You are a marine biology expert. Given a fish/aquatic species name,
+return ONLY a valid JSON object (no markdown, no explanation) with EXACTLY these fields:
+
+{
+  "regions": ["list", "of", "geographic", "regions"],
+  "temperature_range": "e.g. 24–28°C",
+  "depth_range": "e.g. 1–30m",
+  "iucn_status": "one of: Least Concern | Near Threatened | Vulnerable | Endangered | Critically Endangered | Data Deficient",
+  "iucn_code": "one of: LC | NT | VU | EN | CR | DD",
+  "description": "2-3 sentence scientific description of the species",
+  "diet": "brief diet description",
+  "behavior": "brief behavior description (1 sentence)",
+  "interesting_facts": ["fact 1", "fact 2", "fact 3"],
+  "max_length_cm": number_or_null,
+  "max_weight_kg": number_or_null
+}
+
+Be scientifically accurate. For regions, use well-known geographic names like
+Indo-Pacific, Atlantic Ocean, Mediterranean, South Asia, etc."""
+
+def _build_user_prompt(scientific_name: str, common_name: str, family: str) -> str:
+    return (
+        f"Species: {scientific_name}\n"
+        f"Common name: {common_name}\n"
+        f"Family: {family}\n\n"
+        "Return the JSON profile for this species."
+    )
+
+
+# ── In-memory cache ───────────────────────────────────────────────────────────
+_cache: dict[str, dict] = {}
+
+
+def get_species_info(class_label: str, scientific_name: str, common_name: str, family: str) -> dict:
+    """
+    Returns a rich species profile dict from Groq LLM.
+    Results are cached by class_label so repeated calls are instant.
+
+    Raises ValueError if GROQ_API_KEY is not configured.
+    Raises RuntimeError on any Groq API failure.
+    """
+    # Return cached result if already fetched
+    if class_label in _cache:
+        logger.info(f"Cache hit for {class_label}")
+        return _cache[class_label]
+
+    logger.info(f"Fetching species profile from Groq for: {scientific_name}")
+    client = _get_client()
+
+    try:
+        chat = client.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[
+                {"role": "system", "content": _SYSTEM_PROMPT},
+                {"role": "user",   "content": _build_user_prompt(scientific_name, common_name, family)},
+            ],
+            temperature=0.2,       # low temp for factual accuracy
+            max_tokens=600,
+            response_format={"type": "json_object"},  # forces valid JSON
+        )
+
+        raw = chat.choices[0].message.content.strip()
+        profile = json.loads(raw)
+
+        # Validate required keys are present
+        required = ["regions", "temperature_range", "iucn_status", "description",
+                    "diet", "interesting_facts", "iucn_code"]
+        missing = [k for k in required if k not in profile]
+        if missing:
+            raise ValueError(f"Groq response missing keys: {missing}")
+
+        # Store in cache
+        _cache[class_label] = profile
+        logger.info(f"Groq species profile fetched and cached for {class_label}")
+        return profile
+
+    except json.JSONDecodeError as e:
+        raise RuntimeError(f"Groq returned invalid JSON: {e}")
+    except Exception as e:
+        raise RuntimeError(f"Groq API error: {e}")

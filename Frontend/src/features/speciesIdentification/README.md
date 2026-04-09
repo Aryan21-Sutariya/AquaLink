@@ -1,38 +1,116 @@
 # Species Identification Module
 
 ## Overview
-The Species Identification module provides an interface for users to upload or search marine species images. The AI model processes the images and displays them in a grid, showing scientific names, common names, classification confidence, and behavioral tags.
+The Species Identification module provides an AI-powered interface for users to upload marine species images and receive real-time predictions from the trained **AquaLinkSpeciesCNN** model (EfficientNet-B0 backbone + CBAM attention, 46 species classes).
 
-## Components
-- `SpeciesIdentificationLayout.jsx`: Main routing layout displaying the header, search/upload bar, tabs, and the active grid.
-- `components/SearchBar.jsx`: Input for text searches and the 'Upload Image' call to action.
-- `components/AIStatusBar.jsx`: Displays the current AI model version and training statistics.
-- `components/SpeciesGrid.jsx`: Iterates over identified species data to build stylized cards containing images, taxonomy, confidence badges, and tags. Displays placeholder state for pending analysis.
+---
 
-## Integration Guidelines
-To fully integrate this frontend module with the backend AI service, please use the following patterns:
+## Component Architecture
 
-1. **Species Grid Data API**
-   - **Expects**: The `SpeciesGrid.jsx` needs an array of objects representing identified species. Currently rendered using mock data.
-   - **Data Format**:
-     ```json
-     [
-       {
-         "id": "uuid",
-         "scientificName": "Amphiprion ocellaris",
-         "commonName": "Clownfish",
-         "family": "Pomacentridae",
-         "match": 98,
-         "tags": ["Coral Reefs", "Tropical Waters"],
-         "image": "https://url-to-image.jpg"
-       }
-     ]
-     ```
-   - **Action**: Fetch this from a `GET /api/species/recent` or similar analytics endpoint upon component mount.
+```
+speciesIdentification/
+├── SpeciesIdentificationLayout.jsx   # State hub — owns upload/analysis lifecycle
+└── components/
+    ├── SearchBar.jsx       # File input + text search, image preview
+    ├── AIStatusBar.jsx     # Live model health from GET /health
+    ├── SpeciesGrid.jsx     # Results grid — skeletons, result cards, empty slots
+    └── SpeciesDatabase.jsx # Species Database tab — searchable 46-class table
+```
 
-2. **Image Upload API**
-   - **Action**: Bind the `Upload Image` button in `SearchBar.jsx` to an invisible `<input type="file" />`.
-   - **Endpoint**: Submit `FormData` to `POST /api/species/analyze`. The backend inference server should process the image and return the data object (as formatted above), which can then dynamically appear as a new card in the top-left slot of the grid.
+---
 
-3. **Pending Pipeline**
-   - If an analysis takes time, transition a specific box into the "Awaiting Classification" loading state before rendering the card content once the Socket/Polling response arrives.
+## Backend API (Backend/speciesId/ — port 8001)
+
+| Method | Endpoint    | Purpose |
+|--------|-------------|---------|
+| GET    | `/health`   | Model version, device, class count |
+| GET    | `/classes`  | Ordered list of 46 class labels |
+| POST   | `/analyze`  | Upload image → top-5 predictions |
+
+### `/analyze` Response Schema
+```json
+{
+  "predictions": [
+    {
+      "rank": 1,
+      "scientificName": "Amphiprion Ocellaris",
+      "classLabel": "amphiprion_ocellaris",
+      "commonName": "Clownfish",
+      "family": "Pomacentridae",
+      "tags": ["Coral Reefs", "Tropical"],
+      "confidence": 98.4
+    }
+  ],
+  "topPrediction": { /* same shape as above */ },
+  "processingTimeMs": 124,
+  "modelVersion": "AquaLinkSpeciesCNN-EfficientNetB0-CBAM"
+}
+```
+
+---
+
+## Data Flow
+
+```
+User selects image via Upload button
+          │  File object
+          ▼
+SpeciesIdentificationLayout.jsx
+  • creates object URL for preview
+  • POSTs FormData to http://localhost:8001/analyze
+          │
+          ▼
+Backend/speciesId/main.py
+  model_loader.predict(image_bytes)
+          │  JSON
+          ▼
+SpeciesGrid.jsx  ←  results prop
+  • top prediction card with confidence bar
+  • 4 alternative prediction cards
+```
+
+---
+
+## Running the Backend
+
+```bash
+cd Backend/speciesId
+pip install -r requirements.txt
+uvicorn main:app --reload --port 8001
+```
+
+Verify: `GET http://localhost:8001/health`
+
+---
+
+## Database Integration (Future)
+
+When connecting a database (MongoDB / PostgreSQL):
+
+1. **Save identification logs**
+   ```
+   POST /analyze  →  save { userId, timestamp, imageHash, topPrediction, allPredictions }
+   ```
+2. **Recent identifications feed** (`Image Identification` tab)
+   - Add endpoint `GET /api/species/recent?limit=8`
+   - On `SpeciesIdentificationLayout` mount, fetch and pre-populate `results` state
+3. **Species Database tab enrichment**
+   - Replace `/classes` fetch with `GET /api/species/database?page=N&limit=20`
+   - Add occurrence counts, last-seen timestamps, geolocation of sightings
+4. **Image storage**
+   - Store uploaded image in S3/MinIO → save URL in DB
+   - Display saved images in result cards from DB URL, not the temporary object URL
+
+---
+
+## Supported Species (46 classes)
+
+| Scientific Name | Common Name | Primary Habitat |
+|---|---|---|
+| amphiprion_ocellaris | Clownfish | Coral Reefs |
+| Istiophorus_platypterus | Indo-Pacific Sailfish | Open Ocean |
+| Mola_mola | Ocean Sunfish | Open Ocean |
+| Pterois_miles | Devil Firefish | Coral Reefs |
+| Lates_calcarifer | Barramundi | Estuarine |
+| Xiphias_gladius | Swordfish | Open Ocean |
+| *(40 more — see SpeciesDatabase tab)* | | |

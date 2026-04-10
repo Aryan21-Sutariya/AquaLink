@@ -13,7 +13,7 @@ from PIL import Image
 from torchvision import transforms
 from dotenv import load_dotenv
 
-from model_arch import AquaLinkSpeciesCNN
+from speciesId.model_arch import AquaLinkSpeciesCNN
 
 load_dotenv()
 

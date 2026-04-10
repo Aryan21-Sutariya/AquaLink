@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Cpu, Wifi, WifiOff, Loader2 } from 'lucide-react';
 
-const API_BASE = 'http://localhost:8001';
+const API_BASE = 'http://localhost:8000';
 
 /**
  * AIStatusBar — fetches /health on mount to display real model metadata.

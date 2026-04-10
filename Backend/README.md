@@ -16,6 +16,18 @@ Each service is an independent FastAPI application with its own dependencies and
 
 ## Quick Start
 
+### 🚀 Run All Services (Recommended)
+You can run all backend microservices simultaneously in a single terminal using the unified runner script:
+```bash
+cd Backend
+python run_all.py
+```
+*(This starts both Dataset Search on port 8000 and Species Identification on port 8001)*
+
+---
+
+### Run Individually Quick Start
+
 ### Dataset Search
 ```bash
 cd datasetSearch

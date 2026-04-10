@@ -1,0 +1,43 @@
+import logging
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from dotenv import load_dotenv
+import uvicorn
+
+load_dotenv()
+
+from datasetSearch.router import router as dataset_router
+from speciesId.router import router as species_router
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+app = FastAPI(
+    title="AquaLink Nexus - Unified Backend API",
+    description="Unified backend connecting Dataset Search and Species Identification.",
+    version="1.0.0"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Merge everything to root, so endpoints keep their original names.
+# This avoids breaking frontend configurations requiring exact endpoints.
+app.include_router(dataset_router, tags=["Dataset Search"])
+app.include_router(species_router, tags=["Species Identification"])
+
+@app.on_event("startup")
+async def startup_event():
+    try:
+        from speciesId.router import startup_warmup
+        await startup_warmup()
+    except Exception as e:
+        logger.error(f"Startup warmup failed: {e}")
+
+if __name__ == "__main__":
+    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)

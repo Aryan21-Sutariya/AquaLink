@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Database, Loader2, AlertCircle, Search } from 'lucide-react';
 
-const API_BASE = 'http://localhost:8001';
+const API_BASE = 'http://localhost:8000';
 
 /**
  * SpeciesDatabase — Species Database tab content.

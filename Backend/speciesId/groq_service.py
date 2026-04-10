@@ -11,22 +11,35 @@ from functools import lru_cache
 from dotenv import load_dotenv
 from groq import Groq
 
-load_dotenv()
 logger = logging.getLogger(__name__)
 
-# ── Groq client (lazy init) ───────────────────────────────────────────────────
+# ── Groq client (lazy init — re-reads .env on every call) ────────────────────
 _client = None
+_loaded_key = None
 
 def _get_client() -> Groq:
-    global _client
-    if _client is None:
-        api_key = os.getenv("GROQ_API_KEY", "")
-        if not api_key or api_key == "your_groq_api_key_here":
-            raise ValueError(
-                "GROQ_API_KEY is not set. "
-                "Add your key to Backend/speciesId/.env"
-            )
+    """
+    Reads GROQ_API_KEY from the .env file on every call (override=True).
+    This means you never need to restart the server after pasting the key —
+    the next request picks it up automatically.
+    """
+    global _client, _loaded_key
+
+    # Always re-read .env so a paste → save is picked up without restart
+    load_dotenv(override=True)
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
+
+    if not api_key or api_key == "your_groq_api_key_here":
+        raise ValueError(
+            "GROQ_API_KEY is not set. "
+            "Add your key to Backend/.env"
+        )
+
+    # Re-create client only if the key changed
+    if _client is None or api_key != _loaded_key:
         _client = Groq(api_key=api_key)
+        _loaded_key = api_key
+
     return _client
 
 

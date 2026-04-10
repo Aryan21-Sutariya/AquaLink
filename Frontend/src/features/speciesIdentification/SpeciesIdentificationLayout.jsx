@@ -7,7 +7,7 @@ import SpeciesDatabase from './components/SpeciesDatabase';
 import SpeciesDetailModal from './components/SpeciesDetailModal';
 import { Sparkles, AlertCircle } from 'lucide-react';
 
-const API_BASE = 'http://localhost:8001';
+const API_BASE = 'http://localhost:8000';
 
 /**
  * SpeciesIdentificationLayout

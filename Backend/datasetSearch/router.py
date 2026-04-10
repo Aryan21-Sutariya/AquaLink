@@ -1,25 +1,15 @@
-from fastapi import FastAPI, Query, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from services.search_service import call_serpapi, process_results
-from utils.filters import filter_trusted_domains
+from fastapi import APIRouter, Query, HTTPException
+from datasetSearch.services.search_service import call_serpapi, process_results
+from datasetSearch.utils.filters import filter_trusted_domains
 import logging
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="AquaLink Nexus Dataset Search API")
+router = APIRouter()
 
-# Enable CORS for React Frontend Integration
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # Adjust this to localhost:5173 or exact frontend URL in production
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-@app.get("/search")
+@router.get("/search")
 async def search(query: str = Query(..., min_length=1, description="Search term for marine datasets")):
     logger.info(f"Received search query: {query}")
     if not query.strip():

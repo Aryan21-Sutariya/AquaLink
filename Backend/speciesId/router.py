@@ -3,35 +3,18 @@
 # Runs on port 8001 (dataset search runs on 8000)
 
 import logging
-from fastapi import FastAPI, File, Query, UploadFile, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-import model_loader
-import groq_service
+from fastapi import APIRouter, File, Query, UploadFile, HTTPException
+from speciesId import model_loader
+from speciesId import groq_service
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-app = FastAPI(
-    title="AquaLink Nexus — Species Identification API",
-    description=(
-        "FastAPI microservice that wraps the trained AquaLinkSpeciesCNN "
-        "(EfficientNet-B0 + CBAM) to identify marine species from uploaded images."
-    ),
-    version="1.0.0",
-)
-
-# ── CORS — allow React dev server ────────────────────────────────────────────
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],           # lock to http://localhost:5173 in production
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+router = APIRouter()
 
 
 # ── Startup: pre-warm the model so first request is fast ─────────────────────
-@app.on_event("startup")
+# (Called manually from main.py)
 async def startup_warmup():
     logger.info("Pre-loading species CNN model …")
     info = model_loader.get_model_info()
@@ -41,7 +24,7 @@ async def startup_warmup():
 # ─────────────────────────────────────────────────────────────────────────────
 # GET /health
 # ─────────────────────────────────────────────────────────────────────────────
-@app.get("/health", summary="Model health & metadata")
+@router.get("/health", summary="Model health & metadata")
 async def health():
     """
     Returns live status of the loaded ML model including version,
@@ -57,7 +40,7 @@ async def health():
 # ─────────────────────────────────────────────────────────────────────────────
 # GET /classes
 # ─────────────────────────────────────────────────────────────────────────────
-@app.get("/classes", summary="List all 46 trained species")
+@router.get("/classes", summary="List all 46 trained species")
 async def list_classes():
     """
     Returns the ordered list of class labels the model was trained on.
@@ -73,7 +56,7 @@ async def list_classes():
 # ─────────────────────────────────────────────────────────────────────────────
 # POST /analyze
 # ─────────────────────────────────────────────────────────────────────────────
-@app.post("/analyze", summary="Identify species from an uploaded image")
+@router.post("/analyze", summary="Identify species from an uploaded image")
 async def analyze(
     file: UploadFile = File(..., description="Image file (JPEG / PNG / WEBP)")
 ):
@@ -126,7 +109,7 @@ async def analyze(
 # ─────────────────────────────────────────────────────────────────────────────
 # GET /species/info
 # ─────────────────────────────────────────────────────────────────────────────
-@app.get("/species/info", summary="Rich species profile from Groq LLM")
+@router.get("/species/info", summary="Rich species profile from Groq LLM")
 async def species_info(
     name:          str = Query(..., description="classLabel from /analyze (e.g. amphiprion_ocellaris)"),
     scientific:    str = Query(..., description="Display scientific name"),

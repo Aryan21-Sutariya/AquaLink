@@ -4,7 +4,7 @@ import {
   Waves, Lightbulb, Loader2, AlertCircle, Copy, Check,
 } from 'lucide-react';
 
-const API_BASE = 'http://localhost:8001';
+const API_BASE = 'http://localhost:8000';
 
 // ── IUCN status config ────────────────────────────────────────────────────────
 const IUCN_CONFIG = {
@@ -228,7 +228,7 @@ export default function SpeciesDetailModal({ species, imageUrl, onClose }) {
                 <div className="text-red-400/70 text-xs">{error}</div>
                 {error.includes('GROQ_API_KEY') && (
                   <div className="mt-2 text-xs text-red-300/60">
-                    Add your Groq API key to <code className="bg-white/10 px-1 rounded">Backend/speciesId/.env</code> and restart the server.
+                    Add your Groq API key to <code className="bg-white/10 px-1 rounded">Backend/.env</code> and restart the server.
                   </div>
                 )}
               </div>

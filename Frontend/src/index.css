@@ -6,7 +6,11 @@
   body {
     @apply bg-background text-textPrimary antialiased selection:bg-accentCyan selection:text-background;
     margin: 0;
-    font-family: 'Inter', sans-serif;
+    font-family: "Inter", sans-serif;
+  }
+
+  .font-display {
+    font-family: "Space Grotesk", "Inter", sans-serif;
   }
 }
 

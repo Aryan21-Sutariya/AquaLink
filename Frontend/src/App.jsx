@@ -6,7 +6,6 @@ import DashboardLayout from "./features/dashboard/DashboardLayout";
 import DataIngestionLayout from "./features/dataIngestion/DataIngestionLayout";
 import OceanographicLayout from "./features/oceanographicAnalysis/OceanographicLayout";
 import SpeciesIdentificationLayout from "./features/speciesIdentification/SpeciesIdentificationLayout";
-import SpatialMappingLayout from "./features/spatialMapping/SpatialMappingLayout";
 import CrossModuleLayout from "./features/crossModuleAnalysis/CrossModuleLayout";
 import ReportsLayout from "./features/reports/ReportsLayout";
 import DatasetSearch from "./features/datasetSearch/pages/DatasetSearch";
@@ -188,9 +187,6 @@ function App() {
       {activePage === "Species Identification" && (
         <SpeciesIdentificationLayout onNavigate={setActivePage} />
       )}
-      {activePage === "Spatial Mapping & GIS" && (
-        <SpatialMappingLayout onNavigate={setActivePage} />
-      )}
       {activePage === "Cross-Module Analysis" && (
         <CrossModuleLayout onNavigate={setActivePage} />
       )}
@@ -202,7 +198,6 @@ function App() {
         activePage !== "Data Ingestion" &&
         activePage !== "Oceanographic" &&
         activePage !== "Species Identification" &&
-        activePage !== "Spatial Mapping & GIS" &&
         activePage !== "Cross-Module Analysis" &&
         activePage !== "Reports" &&
         activePage !== "Dataset Search" && (

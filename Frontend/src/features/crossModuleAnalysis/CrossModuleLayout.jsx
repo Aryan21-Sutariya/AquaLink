@@ -1,13 +1,84 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Navbar from '../../components/Navbar';
 import FilterControls from './components/FilterControls';
-import CorrelationMatrix from './components/CorrelationMatrix';
-import AbundanceScatterChart from './components/AbundanceScatterChart';
+import ComparisonLineChart from './components/ComparisonLineChart';
 import AnalysisStats from './components/AnalysisStats';
 
+const API_BASE = 'http://127.0.0.1:8000/api/marine';
+
 export default function CrossModuleLayout({ onNavigate }) {
-  const [activeTab, setActiveTab] = useState('Correlations');
-  const tabs = ['Correlations', 'Temporal Trends', 'Spatial Patterns', 'Multivariate Analysis'];
+  const [regions, setRegions] = useState([]);
+  const [selectedRegion, setSelectedRegion] = useState('');
+  const [timeRange, setTimeRange] = useState('10'); // days
+  
+  const [parameterX, setParameterX] = useState('temperature');
+  const [parameterY, setParameterY] = useState('salinity');
+
+  const [chartData, setChartData] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Initialize Regions
+  useEffect(() => {
+    async function fetchRegions() {
+      try {
+        const res = await fetch(`${API_BASE}/regions`);
+        if (!res.ok) throw new Error('Failed to load regions');
+        const data = await res.json();
+        setRegions(data);
+        const defaultRegion = data.find(r => r.region_name === 'Indian Ocean') || data.find(r => r.has_observations) || data[0];
+        if (defaultRegion) setSelectedRegion(defaultRegion.region_name);
+      } catch (err) {
+        setError(err.message);
+      }
+    }
+    fetchRegions();
+  }, []);
+
+  // Fetch Comparison Data
+  useEffect(() => {
+    if (!selectedRegion) return;
+    
+    async function fetchComparisonData() {
+      try {
+        setLoading(true);
+        setError(null);
+        
+        let targetRegion = regions.find(r => r.region_name === selectedRegion);
+        if (!targetRegion) return;
+
+        if (targetRegion.has_observations === false) {
+           setChartData([]);
+           setLoading(false);
+           return;
+        }
+
+        // Calculate time bounds natively based on dropdown offsets
+        const end = new Date();
+        const start = new Date();
+        start.setDate(end.getDate() - parseInt(timeRange));
+
+        const url = `${API_BASE}/comparison?region=${encodeURIComponent(selectedRegion)}&parameter_x=${parameterX}&parameter_y=${parameterY}&start=${start.toISOString()}&end=${end.toISOString()}`;
+        
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Failed to fetch analytical payload');
+
+        const data = await res.json();
+        
+        // Ensure data is sorted
+        const sorted = data.sort((a,b) => new Date(a.timestamp) - new Date(b.timestamp));
+        setChartData(sorted);
+      } catch(err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchComparisonData();
+  }, [selectedRegion, regions, timeRange, parameterX, parameterY]);
+
+  const targetRegionConfig = regions.find(r => r.region_name === selectedRegion);
+  const hasObservations = targetRegionConfig?.has_observations ?? false;
 
   return (
     <div className="bg-[#040D1D] min-h-screen text-textPrimary flex flex-col relative font-sans">
@@ -15,61 +86,71 @@ export default function CrossModuleLayout({ onNavigate }) {
 
       <main className="flex-1 px-4 md:px-6 lg:px-8 py-8 w-full max-w-[1600px] mx-auto z-10 flex flex-col">
         
-        {/* Header Section */}
-        <div className="mb-6">
-          <h2 className="text-[28px] font-semibold text-accentCyan mb-1 tracking-wide">
-            Cross-Module Analysis
-          </h2>
-          <p className="text-textSecondary text-sm">
-            Integrated environmental and biological correlations
-          </p>
+        {/* Header Section with Dropdown */}
+        <div className="mb-6 flex flex-col md:flex-row justify-between md:items-end gap-4">
+          <div>
+            <h2 className="text-[28px] font-semibold text-accentCyan mb-1 tracking-wide">
+              Cross-Module Analysis
+            </h2>
+            <p className="text-textSecondary text-sm">
+              Integrated environmental and biological correlations
+            </p>
+          </div>
+          
+          <div className="flex flex-col md:items-end">
+            <label htmlFor="region-select" className="text-xs text-textSecondary font-medium tracking-wider mb-1">
+              OCEAN / REGION
+            </label>
+            <div className="relative inline-block w-full md:w-64 z-[600]">
+              <select 
+                id="region-select" 
+                value={selectedRegion}
+                onChange={(e) => setSelectedRegion(e.target.value)}
+                className="w-full appearance-none bg-panel/50 border border-white/10 text-white px-4 py-2.5 rounded-lg shadow-sm focus:outline-none focus:border-accentCyan/50 focus:ring-1 focus:ring-accentCyan/50 transition-all font-medium backdrop-blur-md cursor-pointer"
+              >
+                {regions.map(r => (
+                  <option key={r.region_id} value={r.region_name} className="bg-[#0A1628] text-white">
+                    {r.region_name}
+                  </option>
+                ))}
+              </select>
+              <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-white/50">
+                <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"/></svg>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Filter Controls Row */}
-        <div className="mb-8">
-          <FilterControls />
-        </div>
-
-        {/* Tabs */}
-        <div className="flex items-center gap-6 border-b border-white/10 mb-6 overflow-x-auto no-scrollbar">
-          {tabs.map(tab => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`pb-3 text-sm font-medium transition-all relative whitespace-nowrap ${
-                activeTab === tab ? 'text-accentCyan' : 'text-textSecondary hover:text-textPrimary'
-              }`}
-            >
-              {tab}
-              {activeTab === tab && (
-                <div className="absolute bottom-[-1px] left-0 w-full h-[2px] bg-accentCyan shadow-[0_0_8px_rgba(0,229,255,0.8)]" />
-              )}
-            </button>
-          ))}
+        <div className="mb-6 z-[500] relative">
+          <FilterControls 
+            timeRange={timeRange} setTimeRange={setTimeRange}
+            parameterX={parameterX} setParameterX={setParameterX}
+            parameterY={parameterY} setParameterY={setParameterY}
+            hasObservations={hasObservations}
+          />
         </div>
 
         {/* Main Content Areas */}
-        {activeTab === 'Correlations' && (
-          <div className="flex flex-col gap-6 animate-in fade-in duration-500">
-            {/* Top row: Left Matrix & Right Scatter Plot */}
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-              <CorrelationMatrix />
-              <AbundanceScatterChart />
-            </div>
+        <div className="flex flex-col gap-6 animate-in fade-in duration-500 z-10 w-full relative">
+            <AnalysisStats 
+              data={chartData} 
+              parameterX={parameterX}
+              parameterY={parameterY}
+              loading={loading}
+              hasObservations={hasObservations}
+            />
 
-            {/* Bottom Row Stats */}
-            <AnalysisStats />
-          </div>
-        )}
-
-        {activeTab !== 'Correlations' && (
-           <div className="h-64 flex items-center justify-center bg-panel/30 border border-white/5 rounded-2xl animate-in fade-in zoom-in duration-500">
-             <span className="text-textSecondary space-x-2 flex items-center gap-2">
-                 <div className="w-2 h-2 rounded-full bg-accentTeal animate-ping"></div> 
-                 {activeTab} engine processing...
-            </span>
-           </div>
-        )}
+            <ComparisonLineChart 
+               data={chartData} 
+               parameterX={parameterX}
+               parameterY={parameterY}
+               loading={loading}
+               error={error}
+               hasObservations={hasObservations}
+               selectedRegion={selectedRegion}
+            />
+        </div>
 
       </main>
     </div>

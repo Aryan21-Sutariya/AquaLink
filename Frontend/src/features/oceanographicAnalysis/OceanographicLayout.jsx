@@ -1,11 +1,67 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Navbar from '../../components/Navbar';
 import StatCards from './components/StatCards';
 import MapPanel from './components/MapPanel';
 import FiltersPanel from './components/FiltersPanel';
 
+const API_BASE = 'http://127.0.0.1:8000/api/marine';
+
 export default function OceanographicLayout({ onNavigate }) {
-  const [activeTab, setActiveTab] = useState('Map');
+  const [regions, setRegions] = useState([]);
+  const [selectedRegion, setSelectedRegion] = useState('');
+  const [activeParam, setActiveParam] = useState('temperature');
+  
+  const [latestData, setLatestData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    async function fetchRegions() {
+      try {
+        const res = await fetch(`${API_BASE}/regions`);
+        if (!res.ok) throw new Error('Failed to load regions');
+        const data = await res.json();
+        setRegions(data);
+        const defaultRegion = data.find(r => r.region_name === 'Arabian Sea') || data[0];
+        if (defaultRegion) setSelectedRegion(defaultRegion.region_name);
+      } catch (err) {
+        setError(err.message);
+      }
+    }
+    fetchRegions();
+  }, []);
+
+  useEffect(() => {
+    if (!selectedRegion) return;
+    
+    async function fetchLatestData() {
+      try {
+        setLoading(true);
+        setError(null);
+        let targetRegion = regions.find(r => r.region_name === selectedRegion);
+        if (!targetRegion) return;
+
+        if (targetRegion.has_observations === false) {
+           setLatestData(null);
+           setLoading(false);
+           return;
+        }
+
+        const res = await fetch(`${API_BASE}/latest?region=${encodeURIComponent(selectedRegion)}`);
+        if (!res.ok) throw new Error('Failed to fetch selected region data');
+
+        const data = await res.json();
+        setLatestData(data);
+      } catch(err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchLatestData();
+  }, [selectedRegion, regions]);
+
+  const targetRegionConfig = regions.find(r => r.region_name === selectedRegion);
 
   return (
     <div className="bg-[#040D1D] min-h-screen text-textPrimary flex flex-col relative font-sans">
@@ -13,59 +69,76 @@ export default function OceanographicLayout({ onNavigate }) {
 
       <main className="flex-1 px-4 md:px-6 lg:px-8 py-8 w-full max-w-[1600px] mx-auto z-10">
         
-        {/* Header Section */}
-        <div className="mb-8">
-          <h2 className="text-[28px] font-semibold text-accentCyan mb-1 tracking-wide">
-            Oceanographic Analysis
-          </h2>
-          <p className="text-textSecondary text-sm">
-            Real-time marine environmental monitoring
-          </p>
+        {/* Header Section with Dropdown */}
+        <div className="mb-8 flex flex-col md:flex-row justify-between md:items-end gap-4">
+          <div>
+            <h2 className="text-[28px] font-semibold text-accentCyan mb-1 tracking-wide shadow-accentCyan/10 drop-shadow">
+              Oceanographic Analysis
+            </h2>
+            <p className="text-textSecondary text-sm md:text-base">
+              Real-time marine environmental monitoring
+            </p>
+          </div>
+
+          <div className="flex flex-col md:items-end">
+            <label htmlFor="region-select" className="text-xs text-textSecondary font-medium tracking-wider mb-1">
+              OCEAN / REGION
+            </label>
+            <div className="relative inline-block w-full md:w-64">
+              <select 
+                id="region-select" 
+                value={selectedRegion}
+                onChange={(e) => setSelectedRegion(e.target.value)}
+                className="w-full appearance-none bg-panel/50 border border-white/10 text-white px-4 py-2.5 rounded-lg shadow-sm focus:outline-none focus:border-accentCyan/50 focus:ring-1 focus:ring-accentCyan/50 transition-all font-medium backdrop-blur-md cursor-pointer"
+              >
+                {regions.map(r => (
+                  <option key={r.region_id} value={r.region_name} className="bg-[#0A1628] text-white">
+                    {r.region_name}
+                  </option>
+                ))}
+              </select>
+              <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-white/50">
+                <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"/></svg>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Stats Cards Row */}
         <div className="mb-8">
-          <StatCards />
-        </div>
-
-        {/* Tabs */}
-        <div className="flex items-center gap-6 border-b border-white/10 mb-6">
-          {['Map', 'Stations'].map(tab => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`pb-3 text-sm font-medium transition-all relative ${
-                activeTab === tab ? 'text-accentCyan' : 'text-textSecondary hover:text-textPrimary'
-              }`}
-            >
-              {tab}
-              {activeTab === tab && (
-                <div className="absolute bottom-[-1px] left-0 w-full h-[2px] bg-accentCyan" />
-              )}
-            </button>
-          ))}
+          <StatCards 
+            latestData={latestData} 
+            stationCount={targetRegionConfig?.station_count} 
+            selectedRegion={selectedRegion} 
+            loading={loading}
+          />
         </div>
 
         {/* Content Section */}
-        {activeTab === 'Map' && (
-          <div className="grid grid-cols-1 xl:grid-cols-4 gap-6 animate-in fade-in duration-500">
-            {/* Map Area */}
-            <div className="xl:col-span-3">
-              <MapPanel />
-            </div>
-            
-            {/* Sidebar Controls */}
-            <div className="xl:col-span-1 space-y-6">
-              <FiltersPanel />
-            </div>
+        <div className="grid grid-cols-1 xl:grid-cols-4 gap-6 animate-in fade-in duration-500">
+          
+          {/* Map Area */}
+          <div className="xl:col-span-3">
+             <MapPanel 
+               latestData={latestData} 
+               activeParam={activeParam} 
+               loading={loading}
+               selectedRegion={selectedRegion}
+               hasObservations={targetRegionConfig?.has_observations}
+             />
           </div>
-        )}
+          
+          {/* Sidebar Controls */}
+          <div className="xl:col-span-1 space-y-6">
+             <FiltersPanel 
+               activeParam={activeParam} 
+               setActiveParam={setActiveParam}
+               targetRegionConfig={targetRegionConfig}
+               latestData={latestData}
+             />
+          </div>
+        </div>
 
-        {activeTab === 'Stations' && (
-           <div className="h-64 flex items-center justify-center bg-panel/30 border border-white/5 rounded-2xl animate-in fade-in zoom-in duration-500">
-             <span className="text-textSecondary flex items-center gap-2">Stations List coming soon...</span>
-           </div>
-        )}
       </main>
     </div>
   );

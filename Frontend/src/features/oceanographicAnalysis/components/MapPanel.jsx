@@ -1,134 +1,194 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { MAP_PROVIDERS, isSatelliteAvailable } from '../config/mapProviders';
 
-const mockStations = [
-  { id: 1, lat: 19.0760, lng: 72.8777, temp: 28, name: "Mumbai Coast" },
-  { id: 2, lat: 15.2993, lng: 74.1240, temp: 26, name: "Goa Station" },
-  { id: 3, lat: 12.9141, lng: 74.8560, temp: 27, name: "Mangalore" },
-  { id: 4, lat: 9.9312, lng: 76.2673, temp: 29, name: "Kochi" },
-  { id: 5, lat: 8.5241, lng: 76.9366, temp: 25, name: "Trivandrum" },
-  { id: 6, lat: 13.0827, lng: 80.2707, temp: 23, name: "Chennai Coast" },
-  { id: 7, lat: 17.6868, lng: 83.2185, temp: 24, name: "Visakhapatnam" },
-  { id: 8, lat: 21.2787, lng: 86.7723, temp: 22, name: "Bhubaneswar" },
-  { id: 9, lat: 22.5726, lng: 88.3639, temp: 21, name: "Kolkata Coast" },
-  { id: 10, lat: 20.2961, lng: 85.8245, temp: 19, name: "Odisha Deep" },
-];
-
-const getColorByTemp = (temp) => {
-  if (temp < 20) return '#3b82f6';
-  if (temp < 24) return '#06b6d4';
-  if (temp < 27) return '#f59e0b';
-  return '#ef4444';
+// Scale dictionaries providing normalized aesthetic bounds
+const PARAM_CONFIG = {
+  temperature: { name: 'Temperature (°C)', unit: '°C' },
+  salinity: { name: 'Salinity (PSU)', unit: ' PSU' },
+  ph: { name: 'pH Level', unit: '' },
+  dissolved_oxygen: { name: 'Dissolved Oxygen (mg/L)', unit: ' mg/L' },
+  chlorophyll: { name: 'Chlorophyll (mg/m³)', unit: ' mg/m³' },
+  wave_height: { name: 'Wave Height (m)', unit: ' m' },
 };
 
-export default function MapPanel() {
+function getColorScale(param, value) {
+  if (value === null || value === undefined) return '#94a3b8'; // gray fallback
+  
+  // Generic deterministic thresholds mapping aesthetics strictly locally 
+  // avoiding hardcoding values beyond visualization heuristics.
+  if (param === 'temperature') {
+     if (value < 20) return '#3b82f6';
+     if (value < 25) return '#06b6d4';
+     if (value < 30) return '#f59e0b';
+     return '#ef4444';
+  }
+  if (param === 'wave_height') {
+     if (value < 1.5) return '#00E5FF';
+     if (value < 2.5) return '#00D1B2';
+     return '#f43f5e';
+  }
+  if (param === 'salinity') {
+     return '#6366f1';
+  }
+  // Default teal fallback
+  return '#14b8a6';
+}
+
+export default function MapPanel({ latestData, activeParam, loading, selectedRegion, hasObservations }) {
   const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
+  const markerLayerRef = useRef(null);
+  const tileLayerRef = useRef(null);
+  
   const [mounted, setMounted] = useState(false);
+  const [mapMode, setMapMode] = useState('standard');
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  // Initialize Map Once
   useEffect(() => {
     if (!mounted || !mapRef.current) return;
 
     if (!mapInstanceRef.current) {
       const map = L.map(mapRef.current, {
         center: [15, 80],
-        zoom: 5,
-        zoomControl: false,
+        zoom: 3,
+        zoomControl: true,
       });
 
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; CartoDB'
+      // Maintain explicit tile mapping configuration isolates
+      const initialProvider = MAP_PROVIDERS['standard'];
+      const layer = L.tileLayer(initialProvider.url, {
+        attribution: initialProvider.attribution,
+        noWrap: false
       }).addTo(map);
 
-      // Random markers
-      for(let i=0; i<50; i++) {
-        const lat = 8 + Math.random() * 15;
-        const lng = 68 + Math.random() * 20;
-        const temp = 18 + Math.random() * 12;
-        L.circleMarker([lat, lng], {
-          fillColor: getColorByTemp(temp),
-          color: 'white',
-          weight: 1.5,
-          fillOpacity: 0.7,
-          radius: 6 + Math.random() * 10
-        }).addTo(map);
-      }
-
-      // Main stations
-      mockStations.forEach(station => {
-        const marker = L.circleMarker([station.lat, station.lng], {
-          fillColor: getColorByTemp(station.temp),
-          color: 'white',
-          weight: 2,
-          fillOpacity: 0.8,
-          radius: 8
-        }).addTo(map);
-
-        marker.bindPopup(`
-          <div class="p-1">
-            <div class="font-semibold text-gray-800">${station.name}</div>
-            <div class="text-gray-600 text-sm">Temperature: ${station.temp}°C</div>
-            <div class="text-gray-600 text-sm">Status: Active</div>
-          </div>
-        `);
-      });
+      tileLayerRef.current = layer;
+      
+      const pGroup = L.layerGroup().addTo(map);
+      markerLayerRef.current = pGroup;
 
       mapInstanceRef.current = map;
     }
 
     return () => {
-      if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove();
-        mapInstanceRef.current = null;
-      }
+      // Don't arbitrarily destroy leaflet bindings dynamically between renders
     };
   }, [mounted]);
 
-  if (!mounted) {
-    return <div className="h-[600px] bg-[#0A1224] border border-white/5 rounded-2xl flex items-center justify-center text-textSecondary">Loading Map...</div>;
-  }
+  // Handle Tile Provider Switching
+  useEffect(() => {
+     if (mapInstanceRef.current && tileLayerRef.current) {
+        const provider = MAP_PROVIDERS[mapMode] || MAP_PROVIDERS['standard'];
+        tileLayerRef.current.setUrl(provider.url);
+     }
+  }, [mapMode]);
+
+  // Handle Markers Rendering exclusively mapping valid observation variables
+  useEffect(() => {
+    if (!mapInstanceRef.current || !markerLayerRef.current) return;
+    
+    // Clear preceding plots securely
+    markerLayerRef.current.clearLayers();
+
+    if (hasObservations && latestData && latestData.latitude !== undefined && latestData.longitude !== undefined) {
+       const lat = latestData.latitude;
+       const lng = latestData.longitude;
+       
+       let displayVal = latestData[activeParam];
+       const paramMeta = PARAM_CONFIG[activeParam];
+       const color = getColorScale(activeParam, displayVal);
+       
+       const marker = L.circleMarker([lat, lng], {
+         fillColor: color,
+         color: '#ffffff',
+         weight: 2,
+         fillOpacity: 0.8,
+         radius: 10
+       }).addTo(markerLayerRef.current);
+
+       const formattedValue = displayVal !== null && displayVal !== undefined ? Number(displayVal).toFixed(2) : 'N/A';
+       let timeStr = 'Invalid Date';
+       try { 
+         const d = new Date(latestData.timestamp);
+         timeStr = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }); 
+       } catch(e){}
+
+       marker.bindPopup(`
+         <div style="font-family: inherit; color: #1e293b; padding: 4px;">
+           <div style="font-weight: 600; font-size: 14px; margin-bottom: 6px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px;">
+              ${paramMeta.name} <br/> 
+              <span style="font-size: 16px; color: ${color};">${formattedValue}${paramMeta.unit}</span>
+           </div>
+           <div style="font-size: 12px; margin-bottom: 2px;"><b>Region:</b> ${selectedRegion}</div>
+           <div style="font-size: 11px; color: #64748b;"><b>Updated:</b> ${timeStr}</div>
+         </div>
+       `);
+
+       // Auto pan if requested
+       mapInstanceRef.current.flyTo([lat, lng], 4, { duration: 1 });
+    } else {
+       // Reset center generic
+       mapInstanceRef.current.setView([15, 80], 2);
+    }
+  }, [latestData, activeParam, hasObservations, selectedRegion]);
+
+  if (!mounted) return null;
+
+  const currentParamMeta = PARAM_CONFIG[activeParam];
 
   return (
-    <div className="relative h-[600px] w-full rounded-2xl overflow-hidden border border-white/10 shadow-lg shadow-black/20 group z-0">
-      <div ref={mapRef} style={{ height: '100%', width: '100%', background: '#1e293b' }}></div>
-
-      {/* Top Left Dropdown Overlay */}
-      <div className="absolute top-4 left-4 z-[400] bg-panel/90 backdrop-blur-md border border-white/10 rounded-xl px-4 py-2 flex items-center gap-2 shadow-lg cursor-pointer hover:bg-panel transition-colors">
-        <div className="flex flex-col">
-          <span className="text-[10px] text-textSecondary uppercase tracking-wider font-semibold">Parameter</span>
-          <span className="text-sm text-accentCyan font-medium">Temperature</span>
+    <div className="relative h-[600px] w-full rounded-2xl overflow-hidden border border-white/10 shadow-lg shadow-black/20 z-0 bg-[#0A1224]">
+      {/* Loading Block overlay natively handled */}
+      {loading && (
+        <div className="absolute inset-0 z-[500] bg-[#0A1224]/80 backdrop-blur-sm flex items-center justify-center text-accentCyan">
+           Fetching Map Coordinates...
         </div>
-        <ChevronDown size={16} className="text-textSecondary ml-2" />
+      )}
+      
+      {!loading && !hasObservations && (
+        <div className="absolute inset-0 z-[500] bg-[#0A1224]/90 backdrop-blur-md flex flex-col items-center justify-center text-textSecondary">
+           <span className="text-xl font-medium mb-1">No data available</span>
+           <span className="text-sm">Observation pipelines hold 0 valid schemas intersecting this geography.</span>
+        </div>
+      )}
+
+      {/* Leaflet Render Core */}
+      <div ref={mapRef} style={{ height: '100%', width: '100%', background: '#0A1224' }}></div>
+
+      {/* Map Satellite Toggles */}
+      <div className="absolute bottom-6 left-6 z-[400] flex gap-2">
+        <button
+          onClick={() => setMapMode('standard')}
+          className={`px-3 py-1.5 rounded-l-lg text-xs font-semibold transition-all shadow-md backdrop-blur-md border border-white/10 border-r-0 ${
+            mapMode === 'standard' ? 'bg-accentCyan text-[#061226]' : 'bg-panel/80 text-textSecondary hover:bg-panel'
+          }`}
+        >
+          STANDARD
+        </button>
+        <button
+           disabled={!isSatelliteAvailable}
+           onClick={() => setMapMode('satellite')}
+           title={!isSatelliteAvailable ? 'Satellite imagery unavailable' : ''}
+           className={`px-3 py-1.5 rounded-r-lg text-xs font-semibold transition-all shadow-md backdrop-blur-md border border-white/10 ${
+            mapMode === 'satellite' ? 'bg-accentCyan text-[#061226]' : 'bg-panel/80 text-textSecondary hover:bg-panel'
+           } ${!isSatelliteAvailable ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+        >
+          SATELLITE
+        </button>
       </div>
 
-      {/* Top Right Legend Overlay */}
-      <div className="absolute top-4 right-4 z-[400] bg-panel/90 backdrop-blur-md border border-white/10 rounded-xl px-4 py-3 shadow-lg">
-        <div className="text-xs text-textSecondary mb-2 font-medium">Temperature (°C)</div>
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-blue-500 border border-white/20"></div>
-            <span className="text-xs text-textPrimary">18-20</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-cyan-500 border border-white/20"></div>
-            <span className="text-xs text-textPrimary">21-23</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-amber-500 border border-white/20"></div>
-            <span className="text-xs text-textPrimary">24-26</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-red-500 border border-white/20"></div>
-            <span className="text-xs text-textPrimary">27+</span>
-          </div>
+      {/* Native Map Legends overlay targeting parameter limits securely */}
+      {hasObservations && currentParamMeta && (
+        <div className="absolute top-4 right-4 z-[400] bg-panel/90 backdrop-blur-md border border-white/10 rounded-xl px-4 py-3 shadow-lg pointer-events-none">
+          <div className="text-xs text-textSecondary font-medium">Viewing</div>
+          <div className="text-sm text-white font-medium">{currentParamMeta.name}</div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

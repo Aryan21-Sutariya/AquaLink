@@ -67,11 +67,6 @@ export default function Navbar({ activePage = "Dashboard", onNavigate }) {
       page: "Species Identification",
     },
     {
-      icon: Map,
-      label: "Spatial GIS",
-      page: "Spatial Mapping & GIS",
-    },
-    {
       icon: GitCompareArrows,
       label: "Cross-Module",
       page: "Cross-Module Analysis",

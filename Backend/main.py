@@ -10,6 +10,8 @@ load_dotenv()
 from datasetSearch.router import router as dataset_router
 from speciesId.router import router as species_router
 from auth.router import router as auth_router
+from routes.marine_analytics import router as marine_router
+from routes.reports import router as reports_router
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -33,6 +35,8 @@ app.add_middleware(
 app.include_router(dataset_router, tags=["Dataset Search"])
 app.include_router(species_router, tags=["Species Identification"])
 app.include_router(auth_router, tags=["Authentication"])
+app.include_router(marine_router)
+app.include_router(reports_router)
 
 from database.connection import get_db
 
@@ -53,6 +57,20 @@ async def startup_event():
         await startup_warmup()
     except Exception as e:
         logger.error(f"Startup warmup failed: {e}")
+        
+    try:
+        from services.scheduler import init_scheduler
+        init_scheduler()
+    except Exception as e:
+        logger.error(f"Failed starting background scheduler: {e}")
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    try:
+        from services.scheduler import shutdown_scheduler
+        shutdown_scheduler()
+    except Exception as e:
+        logger.error(f"Failed cleanly shutting down scheduler: {e}")
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)

@@ -16,7 +16,7 @@ export default function CTASection({ theme, onOpenSignIn, onOpenSignUp }) {
           </h3>
           <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-200">
             Create your account or sign in to access the dashboard, dataset
-            search, AI species identification, spatial mapping, and
+            search, AI species identification, and
             cross-module analytics.
           </p>
         </div>

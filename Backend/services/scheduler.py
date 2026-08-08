@@ -1,0 +1,110 @@
+import os
+import asyncio
+import logging
+from datetime import datetime, timezone
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.interval import IntervalTrigger
+
+from database.connection import SessionLocal
+from database.models import Region
+from config.regions import MARINE_REGIONS
+from services.stormglass_collector import fetch_weather, fetch_bio, merge_observations, store_observations
+from services.stormglass_key_manager import key_manager
+
+logger = logging.getLogger(__name__)
+
+# Tracking mutex to prevent overlapping collection payloads if the API degrades
+_is_collecting = False
+
+async def collect_latest_stormglass_data():
+    global _is_collecting
+    if _is_collecting:
+        logger.warning("Stormglass async collection already in progress. Skipping overlapping schedule block.")
+        return
+        
+    _is_collecting = True
+    logger.info("Initializing 15-Minute Stormglass Background Collection.")
+    
+    db = SessionLocal()
+    
+    try:
+        now = datetime.now(timezone.utc)
+        # Bounding block: Fetches only the current top of the hour.
+        # This keeps the DB updated safely without repeating the 10-day backfill explicitly requested to avoid.
+        start_date = now.replace(minute=0, second=0, microsecond=0)
+        end_date = start_date
+        
+        start_str = start_date.isoformat().replace("+00:00", "")
+        if not start_str.endswith('Z'): start_str += "Z"
+        
+        end_str = end_date.isoformat().replace("+00:00", "")
+        if not end_str.endswith('Z'): end_str += "Z"
+
+        for region_key, r_info in MARINE_REGIONS.items():
+            region_name = r_info['display_name']
+            
+            # Upsert DB Region constraints if missing (grace failure)
+            region = db.query(Region).filter(Region.name == region_name).first()
+            if not region:
+                region = Region(name=region_name, description=r_info['reasoning'])
+                db.add(region)
+                db.commit()
+                db.refresh(region)
+                
+            try:
+                # Key rotation occurs gracefully here
+                api_key = key_manager.get_available_key()
+            except Exception as ke:
+                logger.error(f"Stormglass scheduler aborted mapping: {ke}")
+                break
+                
+            lat = r_info['latitude']
+            lon = r_info['longitude']
+            
+            try:
+                logger.info(f"Stormglass polling -> {region_name} @ {start_str}")
+                weather_data = await fetch_weather(lat, lon, start_str, end_str, api_key)
+                bio_data = await fetch_bio(lat, lon, start_str, end_str, api_key)
+                
+                merged = merge_observations(weather_data, bio_data)
+                res = store_observations(db, merged, region.id, lat, lon)
+                
+                logger.info(f"[SUCCESS] {region_name} | Inserted: {res['inserted']} | Skipped Dups: {res['skipped_duplicates']}")
+            except Exception as e:
+                err_msg = str(e)
+                logger.error(f"[FAILED] {region_name}: {err_msg}")
+                # Properly route Stormglass HTTP 429 exhaustion logic without incorrectly blocking 402 empty regions
+                if "429" in err_msg:
+                    logger.warning(f"Stormglass Exhaustion (HTTP 429). Masking key temporarily.")
+                    key_manager.mark_key_rate_limited(api_key)
+                continue
+                
+    except Exception as exc:
+        logger.error(f"Global collection scheduler encountered critical error: {exc}")
+    finally:
+        db.close()
+        _is_collecting = False
+        logger.info("Stormglass scheduled run concluded.")
+
+_scheduler = None
+
+def init_scheduler():
+    global _scheduler
+    interval_minutes = int(os.getenv("STORMGLASS_COLLECTION_INTERVAL_MINUTES", "15"))
+    logger.info(f"Establishing independent APScheduler Matrix: Interval = {interval_minutes}m")
+    
+    _scheduler = AsyncIOScheduler()
+    _scheduler.add_job(
+        collect_latest_stormglass_data,
+        IntervalTrigger(minutes=interval_minutes),
+        id="aqualink_stormglass_crawler",
+        replace_existing=True,
+        max_instances=1
+    )
+    _scheduler.start()
+
+def shutdown_scheduler():
+    global _scheduler
+    if _scheduler:
+        _scheduler.shutdown()
+        logger.info("Independent APScheduler shut down securely.")

@@ -12,7 +12,6 @@ export default function DataConfiguration() {
             <select className="w-full bg-[#06142B]/50 border border-white/10 rounded-lg px-4 py-3 text-textPrimary appearance-none focus:outline-none focus:border-accentCyan/50 transition-colors">
               <option>Oceanographic</option>
               <option>Species Identification</option>
-              <option>Spatial Mapping Output</option>
             </select>
             <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-textSecondary pointer-events-none" size={18} />
           </div>

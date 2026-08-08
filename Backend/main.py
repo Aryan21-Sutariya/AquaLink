@@ -1,5 +1,6 @@
 import logging
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
+from sqlalchemy.orm import Session
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 import uvicorn
@@ -8,13 +9,14 @@ load_dotenv()
 
 from datasetSearch.router import router as dataset_router
 from speciesId.router import router as species_router
+from auth.router import router as auth_router
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="AquaLink Nexus - Unified Backend API",
-    description="Unified backend connecting Dataset Search and Species Identification.",
+    description="Unified backend connecting Dataset Search, Species Identification, and Authentication.",
     version="1.0.0"
 )
 
@@ -30,6 +32,19 @@ app.add_middleware(
 # This avoids breaking frontend configurations requiring exact endpoints.
 app.include_router(dataset_router, tags=["Dataset Search"])
 app.include_router(species_router, tags=["Species Identification"])
+app.include_router(auth_router, tags=["Authentication"])
+
+from database.connection import get_db
+
+@app.get("/api/health/database", tags=["Health"])
+def health_check_database(db: Session = Depends(get_db)):
+    try:
+        from sqlalchemy import text
+        res = db.execute(text("SELECT 1")).scalar()
+        if res == 1:
+            return {"status": "healthy", "database": "connected"}
+    except Exception as e:
+        return {"status": "unhealthy", "database": "disconnected", "error": str(e)}
 
 @app.on_event("startup")
 async def startup_event():

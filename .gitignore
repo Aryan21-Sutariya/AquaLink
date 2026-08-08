@@ -1,6 +1,10 @@
-# Add these lines to .gitignore
-echo __pycache__/ >> .gitignore
-echo *.pyc >> .gitignore
-echo data/raw/ >> .gitignore
-echo data/processed/ >> .gitignore
-echo data/dataset/ >> .gitignore
+__pycache__/
+*.pyc
+data/raw/
+data/processed/
+data/dataset/
+
+# Environment Variables
+.env
+*/.env
+Backend/.env

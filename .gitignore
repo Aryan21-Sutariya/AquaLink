@@ -1,10 +1,52 @@
 __pycache__/
-*.pyc
+*.py[cod]
+
 data/raw/
 data/processed/
 data/dataset/
 
-# Environment Variables
+# Environment & secrets
 .env
-*/.env
-Backend/.env
+.env.*
+!.env.example
+
+# Virtual environments
+.venv/
+venv/
+
+# Testing / tooling
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+
+# Logs
+*.log
+
+# Temporary files
+**/temp/*
+**/tmp/*
+!**/temp/.gitkeep
+
+# Runtime uploads
+**/uploads/*
+!**/uploads/.gitkeep
+
+# Generated visualizations
+**/visualizations/
+*.png
+
+# Build / distribution
+build/
+dist/
+*.egg-info/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

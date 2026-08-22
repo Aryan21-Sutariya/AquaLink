@@ -44,7 +44,7 @@ export default function SpeciesIdentificationLayout({ onNavigate }) {
       const form = new FormData();
       form.append('file', file);
 
-      const res = await fetch(`${API_BASE}/analyze`, {
+      const res = await fetch(`${API_BASE}/api/species/identify`, {
         method: 'POST',
         body: form,
       });

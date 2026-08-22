@@ -59,7 +59,7 @@ function ResultCard({ species, imageUrl, onCardClick }) {
   const top = species[0]; // primary prediction
 
   const copyName = () => {
-    navigator.clipboard.writeText(top.scientificName);
+    navigator.clipboard.writeText(top.species_id);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -76,7 +76,7 @@ function ResultCard({ species, imageUrl, onCardClick }) {
         {imageUrl ? (
           <img
             src={imageUrl}
-            alt={top.commonName}
+            alt={top.species_name}
             className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
           />
         ) : (
@@ -106,7 +106,7 @@ function ResultCard({ species, imageUrl, onCardClick }) {
       <div className="p-4 flex flex-col gap-2 flex-1">
         {/* Scientific name + copy */}
         <div className="flex items-center justify-between gap-2">
-          <div className="text-[11px] text-accentCyan font-medium truncate">{top.scientificName}</div>
+          <div className="text-[11px] text-accentCyan font-medium truncate">{top.species_id}</div>
           <button
             onClick={(e) => { e.stopPropagation(); copyName(); }}
             title="Copy scientific name"
@@ -116,8 +116,8 @@ function ResultCard({ species, imageUrl, onCardClick }) {
           </button>
         </div>
 
-        <div className="text-base font-semibold text-textPrimary leading-tight">{top.commonName}</div>
-        <div className="text-[11px] text-textSecondary">Family: {top.family}</div>
+        <div className="text-base font-semibold text-textPrimary leading-tight">{top.species_name}</div>
+        <div className="text-[11px] text-textSecondary">Species ID: {top.species_id}</div>
 
         {/* Confidence bar */}
         <div className="mt-1">
@@ -136,7 +136,7 @@ function ResultCard({ species, imageUrl, onCardClick }) {
 
         {/* Habitat tags */}
         <div className="flex flex-wrap gap-1.5 mt-1">
-          {top.tags.map(tag => (
+          {(top.tags || []).map(tag => (
             <span
               key={tag}
               className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20
@@ -161,12 +161,12 @@ function ResultCard({ species, imageUrl, onCardClick }) {
 
             {expanded && (
               <div className="mt-2 space-y-1.5">
-                {species.slice(1).map(alt => (
+                {species.slice(1).map((alt, i) => (
                   <div
-                    key={alt.rank}
+                    key={alt.species_id || i}
                     className="flex items-center justify-between text-[11px] text-textSecondary"
                   >
-                    <span className="truncate mr-2">{alt.commonName}</span>
+                    <span className="truncate mr-2">{alt.species_name}</span>
                     <span className="shrink-0 text-textSecondary/60">{alt.confidence}%</span>
                   </div>
                 ))}
@@ -218,9 +218,8 @@ export default function SpeciesGrid({
   // If searchQuery is active, filter predictions client-side
   const filtered = searchQuery
     ? predictions.filter(p =>
-        p.scientificName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.commonName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.family.toLowerCase().includes(searchQuery.toLowerCase())
+        (p.species_id?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
+        (p.species_name?.toLowerCase() || '').includes(searchQuery.toLowerCase())
       )
     : predictions;
 
@@ -238,8 +237,8 @@ export default function SpeciesGrid({
         <ResultCard species={predictions} imageUrl={uploadedImageUrl} onCardClick={onCardClick} />
 
         {/* Fill remaining cells with filtered alternatives as individual cards */}
-        {filtered.slice(1).map(pred => (
-          <ResultCard key={pred.rank} species={[pred]} imageUrl={null} onCardClick={onCardClick} />
+        {filtered.slice(1).map((pred, idx) => (
+          <ResultCard key={pred.species_id || idx} species={[pred]} imageUrl={null} onCardClick={onCardClick} />
         ))}
 
         {/* Empty filler slots */}

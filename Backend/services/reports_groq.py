@@ -62,15 +62,35 @@ def generate_marine_report(context_envelope: dict) -> dict:
     user_prompt = f"Analyze the following mathematical marine envelope:\n\n{json.dumps(context_envelope, indent=2)}\n\nProduce the structured JSON analysis."
 
     try:
+        model_name = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
         chat = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model=model_name,
             messages=[
                 {"role": "system", "content": _SYSTEM_PROMPT},
                 {"role": "user",   "content": user_prompt},
             ],
             temperature=0.1,  # Strictly deterministic factual accuracy
             max_tokens=1000,
-            response_format={"type": "json_object"}, 
+            response_format={
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "marine_report",
+                    "schema": {
+                        "type": "object",
+                        "properties": {
+                            "executive_summary": {"type": "string"},
+                            "key_insights": {"type": "array", "items": {"type": "string"}},
+                            "trend_interpretation": {"type": "array", "items": {"type": "string"}},
+                            "correlation_interpretation": {"type": "array", "items": {"type": "string"}},
+                            "notable_conditions": {"type": "array", "items": {"type": "string"}},
+                            "recommendations": {"type": "array", "items": {"type": "string"}},
+                            "data_quality_comment": {"type": "string"}
+                        },
+                        "required": ["executive_summary", "key_insights", "trend_interpretation", "correlation_interpretation", "notable_conditions", "recommendations", "data_quality_comment"],
+                        "additionalProperties": False
+                    }
+                }
+            }
         )
 
         raw = chat.choices[0].message.content.strip()

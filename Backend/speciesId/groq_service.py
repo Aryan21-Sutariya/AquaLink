@@ -94,15 +94,40 @@ def get_species_info(class_label: str, scientific_name: str, common_name: str, f
     client = _get_client()
 
     try:
+        model_name = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
         chat = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model=model_name,
             messages=[
                 {"role": "system", "content": _SYSTEM_PROMPT},
                 {"role": "user",   "content": _build_user_prompt(scientific_name, common_name, family)},
             ],
             temperature=0.2,       # low temp for factual accuracy
-            max_tokens=600,
-            response_format={"type": "json_object"},  # forces valid JSON
+            max_completion_tokens=1500,
+            reasoning_effort="low",
+            response_format={
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "species_profile",
+                    "schema": {
+                        "type": "object",
+                        "properties": {
+                            "regions": {"type": "array", "items": {"type": "string"}},
+                            "temperature_range": {"type": "string"},
+                            "depth_range": {"type": "string"},
+                            "iucn_status": {"type": "string"},
+                            "iucn_code": {"type": "string"},
+                            "description": {"type": "string"},
+                            "diet": {"type": "string"},
+                            "behavior": {"type": "string"},
+                            "interesting_facts": {"type": "array", "items": {"type": "string"}},
+                            "max_length_cm": {"type": ["number", "null"]},
+                            "max_weight_kg": {"type": ["number", "null"]}
+                        },
+                        "required": ["regions", "temperature_range", "depth_range", "iucn_status", "iucn_code", "description", "diet", "behavior", "interesting_facts", "max_length_cm", "max_weight_kg"],
+                        "additionalProperties": False
+                    }
+                }
+            }
         )
 
         raw = chat.choices[0].message.content.strip()

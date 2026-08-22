@@ -12,6 +12,7 @@ from speciesId.router import router as species_router
 from auth.router import router as auth_router
 from routes.marine_analytics import router as marine_router
 from routes.reports import router as reports_router
+from routes.species import router as new_species_router
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -37,6 +38,8 @@ app.include_router(species_router, tags=["Species Identification"])
 app.include_router(auth_router, tags=["Authentication"])
 app.include_router(marine_router)
 app.include_router(reports_router)
+
+app.include_router(new_species_router, prefix="/api/species", tags=["Species Route"])
 
 from database.connection import get_db
 

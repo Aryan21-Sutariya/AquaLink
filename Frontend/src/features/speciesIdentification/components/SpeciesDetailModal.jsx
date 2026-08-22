@@ -99,10 +99,10 @@ export default function SpeciesDetailModal({ species, imageUrl, onClose }) {
       setError(null);
       try {
         const params = new URLSearchParams({
-          name:       species.classLabel,
-          scientific: species.scientificName,
-          common:     species.commonName,
-          family:     species.family,
+          name:       species.species_id,
+          scientific: species.species_id,
+          common:     species.species_name,
+          family:     'Unknown',
         });
         const res = await fetch(`${API_BASE}/species/info?${params}`);
         if (!res.ok) {
@@ -123,10 +123,10 @@ export default function SpeciesDetailModal({ species, imageUrl, onClose }) {
   }, [species]);
 
   const copyName = useCallback(() => {
-    navigator.clipboard.writeText(species.scientificName);
+    navigator.clipboard.writeText(species.species_id);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
-  }, [species.scientificName]);
+  }, [species.species_id]);
 
   const iucnCfg = iucn(profile?.iucn_code ?? 'DD');
 
@@ -151,7 +151,7 @@ export default function SpeciesDetailModal({ species, imageUrl, onClose }) {
           {imageUrl ? (
             <img
               src={imageUrl}
-              alt={species.commonName}
+              alt={species.species_name}
               className="w-full h-full object-cover"
             />
           ) : (
@@ -184,11 +184,11 @@ export default function SpeciesDetailModal({ species, imageUrl, onClose }) {
           {/* Names overlay (bottom of hero) */}
           <div className="absolute bottom-0 left-0 right-0 px-6 pb-5">
             <div className="text-[12px] text-accentCyan font-medium italic mb-0.5">
-              {species.scientificName}
+              {species.species_id.replace(/_/g, ' ').toUpperCase()}
             </div>
             <div className="flex items-center gap-3">
               <h2 className="text-2xl font-bold text-white leading-tight">
-                {species.commonName}
+                {species.species_name}
               </h2>
               <button
                 onClick={copyName}
@@ -198,7 +198,7 @@ export default function SpeciesDetailModal({ species, imageUrl, onClose }) {
                 {copied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
               </button>
             </div>
-            <div className="text-[12px] text-white/50 mt-0.5">Family: {species.family}</div>
+            <div className="text-[12px] text-white/50 mt-0.5">Species ID: {species.species_id}</div>
           </div>
         </div>
 

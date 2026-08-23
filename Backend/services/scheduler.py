@@ -24,15 +24,19 @@ async def collect_latest_stormglass_data():
         
     _is_collecting = True
     logger.info("Initializing 15-Minute Stormglass Background Collection.")
+    print("[SCHEDULER] Collection cycle started")
     
     db = SessionLocal()
     
     try:
+        from datetime import timedelta
+        from sqlalchemy import func
+        from database.models import MarineObservation
         now = datetime.now(timezone.utc)
-        # Bounding block: Fetches only the current top of the hour.
-        # This keeps the DB updated safely without repeating the 10-day backfill explicitly requested to avoid.
-        start_date = now.replace(minute=0, second=0, microsecond=0)
-        end_date = start_date
+        target_hour = now.replace(minute=0, second=0, microsecond=0)
+        
+        start_date = now - timedelta(hours=1)
+        end_date = target_hour
         
         start_str = start_date.isoformat().replace("+00:00", "")
         if not start_str.endswith('Z'): start_str += "Z"
@@ -42,6 +46,7 @@ async def collect_latest_stormglass_data():
 
         for region_key, r_info in MARINE_REGIONS.items():
             region_name = r_info['display_name']
+            print(f"[SCHEDULER] Region: {region_name}")
             
             # Upsert DB Region constraints if missing (grace failure)
             region = db.query(Region).filter(Region.name == region_name).first()
@@ -51,25 +56,51 @@ async def collect_latest_stormglass_data():
                 db.commit()
                 db.refresh(region)
                 
+            latest_db_time = db.query(func.max(MarineObservation.timestamp)).filter(MarineObservation.region_id == region.id).scalar()
+            
+            print(f"[SCHEDULER] Target hour: {target_hour.isoformat()}")
+            print(f"[SCHEDULER] Latest DB timestamp: {latest_db_time.isoformat() if latest_db_time else 'None'}")
+            
+            if latest_db_time and latest_db_time >= target_hour:
+                print("[SCHEDULER] Target hour already represented in DB -> skip live collection")
+                print("[SCHEDULER] Stormglass request: SKIPPED")
+                continue
+                
+            print("[SCHEDULER] Stormglass request: MADE")
+                
             try:
                 # Key rotation occurs gracefully here
                 api_key = key_manager.get_available_key()
             except Exception as ke:
                 logger.error(f"Stormglass scheduler aborted mapping: {ke}")
-                break
+                continue
                 
             lat = r_info['latitude']
             lon = r_info['longitude']
             
             try:
-                logger.info(f"Stormglass polling -> {region_name} @ {start_str}")
+                logger.info(f"Stormglass polling -> {region_name} @ {start_str} to {end_str}")
                 weather_data = await fetch_weather(lat, lon, start_str, end_str, api_key)
                 bio_data = await fetch_bio(lat, lon, start_str, end_str, api_key)
                 
                 merged = merge_observations(weather_data, bio_data)
-                res = store_observations(db, merged, region.id, lat, lon)
                 
-                logger.info(f"[SUCCESS] {region_name} | Inserted: {res['inserted']} | Skipped Dups: {res['skipped_duplicates']}")
+                if merged:
+                    latest_api_time = max(datetime.fromisoformat(item["time"].replace('Z', '+00:00')) for item in merged)
+                else:
+                    latest_api_time = None
+                    
+                print(f"[SCHEDULER] Latest Stormglass timestamp: {latest_api_time.isoformat() if latest_api_time else 'None'}")
+                
+                live_count = sum(1 for item in merged if (not latest_db_time) or (datetime.fromisoformat(item["time"].replace('Z', '+00:00')) > latest_db_time))
+                
+                res = store_observations(db, merged, region.id, lat, lon)
+                historical_count = max(0, res['inserted'] - live_count)
+                
+                print(f"[SCHEDULER] New live observation: {'YES' if live_count > 0 else 'NO'}")
+                print(f"[SCHEDULER] Historical gaps inserted: {historical_count}")
+                print(f"[SCHEDULER] Duplicate observations skipped: {res['skipped_duplicates']}")
+                
             except Exception as e:
                 err_msg = str(e)
                 logger.error(f"[FAILED] {region_name}: {err_msg}")

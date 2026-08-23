@@ -39,17 +39,19 @@ export default function CrossModuleLayout({ onNavigate }) {
   useEffect(() => {
     if (!selectedRegion) return;
     
-    async function fetchComparisonData() {
+    let isMounted = true;
+    
+    async function fetchComparisonData(isBackground = false) {
       try {
-        setLoading(true);
-        setError(null);
+        if (!isBackground) setLoading(true);
+        if (!isBackground) setError(null);
         
         let targetRegion = regions.find(r => r.region_name === selectedRegion);
         if (!targetRegion) return;
 
         if (targetRegion.has_observations === false) {
-           setChartData([]);
-           setLoading(false);
+           if (isMounted) setChartData([]);
+           if (!isBackground && isMounted) setLoading(false);
            return;
         }
 
@@ -65,16 +67,28 @@ export default function CrossModuleLayout({ onNavigate }) {
 
         const data = await res.json();
         
-        // Ensure data is sorted
-        const sorted = data.sort((a,b) => new Date(a.timestamp) - new Date(b.timestamp));
-        setChartData(sorted);
+        if (isMounted) {
+            // Ensure data is sorted
+            const sorted = data.sort((a,b) => new Date(a.timestamp) - new Date(b.timestamp));
+            setChartData(sorted);
+        }
       } catch(err) {
-        setError(err.message);
+        if (!isBackground && isMounted) setError(err.message);
       } finally {
-        setLoading(false);
+        if (!isBackground && isMounted) setLoading(false);
       }
     }
-    fetchComparisonData();
+    
+    fetchComparisonData(false);
+    
+    const intervalId = setInterval(() => {
+      fetchComparisonData(true);
+    }, 15 * 60 * 1000);
+    
+    return () => {
+      isMounted = false;
+      clearInterval(intervalId);
+    };
   }, [selectedRegion, regions, timeRange, parameterX, parameterY]);
 
   const targetRegionConfig = regions.find(r => r.region_name === selectedRegion);

@@ -34,16 +34,19 @@ export default function OceanographicLayout({ onNavigate }) {
   useEffect(() => {
     if (!selectedRegion) return;
     
-    async function fetchLatestData() {
+    let isMounted = true;
+    
+    async function fetchLatestData(isBackground = false) {
       try {
-        setLoading(true);
-        setError(null);
+        if (!isBackground) setLoading(true);
+        if (!isBackground) setError(null);
+        
         let targetRegion = regions.find(r => r.region_name === selectedRegion);
         if (!targetRegion) return;
 
         if (targetRegion.has_observations === false) {
-           setLatestData(null);
-           setLoading(false);
+           if (isMounted) setLatestData(null);
+           if (!isBackground && isMounted) setLoading(false);
            return;
         }
 
@@ -51,14 +54,24 @@ export default function OceanographicLayout({ onNavigate }) {
         if (!res.ok) throw new Error('Failed to fetch selected region data');
 
         const data = await res.json();
-        setLatestData(data);
+        if (isMounted) setLatestData(data);
       } catch(err) {
-        setError(err.message);
+        if (!isBackground && isMounted) setError(err.message);
       } finally {
-        setLoading(false);
+        if (!isBackground && isMounted) setLoading(false);
       }
     }
-    fetchLatestData();
+    
+    fetchLatestData(false);
+    
+    const intervalId = setInterval(() => {
+      fetchLatestData(true);
+    }, 15 * 60 * 1000); // 15 minutes
+    
+    return () => {
+      isMounted = false;
+      clearInterval(intervalId);
+    };
   }, [selectedRegion, regions]);
 
   const targetRegionConfig = regions.find(r => r.region_name === selectedRegion);

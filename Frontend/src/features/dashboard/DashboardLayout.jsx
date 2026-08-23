@@ -41,19 +41,23 @@ export default function DashboardLayout({ onNavigate }) {
   useEffect(() => {
     if (!selectedRegion) return;
     
-    async function fetchRegionData() {
+    let isMounted = true;
+    
+    async function fetchRegionData(isBackground = false) {
       try {
-        setLoading(true);
-        setError(null);
+        if (!isBackground) setLoading(true);
+        if (!isBackground) setError(null);
         
         let targetRegion = regions.find(r => r.region_name === selectedRegion);
         if (!targetRegion) return;
 
         if (targetRegion.has_observations === false) {
-           setLatestData(null);
-           setChart1Data([]);
-           setChart2Data([]);
-           setLoading(false);
+           if (isMounted) {
+               setLatestData(null);
+               setChart1Data([]);
+               setChart2Data([]);
+           }
+           if (!isBackground && isMounted) setLoading(false);
            return;
         }
 
@@ -67,17 +71,28 @@ export default function DashboardLayout({ onNavigate }) {
            throw new Error('Failed to fetch regional data');
         }
 
-        setLatestData(await latestRes.json());
-        setChart1Data(await chart1Res.json());
-        setChart2Data(await chart2Res.json());
+        if (isMounted) {
+            setLatestData(await latestRes.json());
+            setChart1Data(await chart1Res.json());
+            setChart2Data(await chart2Res.json());
+        }
       } catch(err) {
-        setError(err.message);
+        if (!isBackground && isMounted) setError(err.message);
       } finally {
-        setLoading(false);
+        if (!isBackground && isMounted) setLoading(false);
       }
     }
     
-    fetchRegionData();
+    fetchRegionData(false);
+    
+    const intervalId = setInterval(() => {
+      fetchRegionData(true);
+    }, 15 * 60 * 1000);
+    
+    return () => {
+      isMounted = false;
+      clearInterval(intervalId);
+    };
   }, [selectedRegion, regions]);
 
   // Derived Properties

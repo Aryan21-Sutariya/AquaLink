@@ -4,6 +4,8 @@ from sqlalchemy.orm import Session
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 import uvicorn
+import os
+from fastapi.staticfiles import StaticFiles
 
 load_dotenv()
 
@@ -13,6 +15,10 @@ from auth.router import router as auth_router
 from routes.marine_analytics import router as marine_router
 from routes.reports import router as reports_router
 from routes.species import router as new_species_router
+
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "data_ingestion"))
+from data_ingestion.app.api.routes.upload import router as upload_router
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -40,6 +46,12 @@ app.include_router(marine_router)
 app.include_router(reports_router)
 
 app.include_router(new_species_router, prefix="/api/species", tags=["Species Route"])
+app.include_router(upload_router, tags=["Data Ingestion"])
+
+# Mount visualizations artifact directory
+vis_dir = os.path.join(os.path.dirname(__file__), "data_ingestion", "app", "temp", "visualizations")
+os.makedirs(vis_dir, exist_ok=True)
+app.mount("/visualizations", StaticFiles(directory=vis_dir), name="visualizations")
 
 from database.connection import get_db
 

@@ -67,12 +67,16 @@ from typing import Any
 import pandas as pd
 from fastapi import (
     APIRouter,
+    BackgroundTasks,
     Depends,
     File,
     HTTPException,
     UploadFile,
     status,
 )
+import time
+import shutil
+from pathlib import Path
 
 from app.core import constants
 from app.core.config import settings
@@ -107,7 +111,37 @@ from app.services.validation_service import (
 )
 from app.services.visualization_service import (
     generate_visualizations,
+    _get_visualization_output_directory,
 )
+
+
+def _cleanup_old_temp_files():
+    """Retain only the newest 2 dataset upload artifact sets."""
+    try:
+        temp_dir = Path(settings.TEMP_UPLOAD_DIR)
+        
+        # 1. Cleanup uploaded raw CSV files
+        if temp_dir.exists():
+            files = [p for p in temp_dir.iterdir() if p.is_file()]
+            files.sort(key=lambda x: x.stat().st_mtime, reverse=True)
+            for p in files[2:]:
+                try:
+                    p.unlink()
+                except Exception:
+                    pass
+
+        # 2. Cleanup visualization subdirectories
+        vis_dir = temp_dir / "visualizations"
+        if vis_dir.exists():
+            directories = [p for p in vis_dir.iterdir() if p.is_dir()]
+            directories.sort(key=lambda x: x.stat().st_mtime, reverse=True)
+            for p in directories[2:]:
+                try:
+                    shutil.rmtree(p)
+                except Exception:
+                    pass
+    except Exception as exc:
+        logger.warning(f"Error during temp artifact cleanup: {exc}")
 
 
 logger = logging.getLogger(__name__)
@@ -667,6 +701,7 @@ def _generate_recommendations_safely(
     },
 )
 async def upload_dataset(
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     metadata: DatasetUploadMetadata = Depends(
         DatasetUploadMetadata.as_form
@@ -700,6 +735,9 @@ async def upload_dataset(
     """
 
     try:
+
+        # Schedule temp artifacts cleanup
+        background_tasks.add_task(_cleanup_old_temp_files)
 
         # =====================================================================
         # STAGE 1 — UPLOAD
@@ -782,6 +820,14 @@ async def upload_dataset(
             validation_result=validation_result,
             compatibility_result=compatibility_result,
         )
+
+        try:
+            output_dir, dataset_slug = _get_visualization_output_directory(
+                validation_result.filename
+            )
+            cleaned_dataframe.to_csv(output_dir / "clean_data.csv", index=False)
+        except Exception as exc:
+            logger.warning(f"Failed to write clean_data.csv for download: {exc}")
 
         # =====================================================================
         # STAGE 6 — SUMMARY

@@ -30,6 +30,8 @@ export default function CrossModuleLayout({ onNavigate }) {
         if (defaultRegion) setSelectedRegion(defaultRegion.region_name);
       } catch (err) {
         setError(err.message);
+      } finally {
+        setLoading(false);
       }
     }
     fetchRegions();

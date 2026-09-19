@@ -200,7 +200,10 @@ def generate_report(req: ReportRequest, db: Session = Depends(get_db)):
     }
 
     # 6. Execute Generative Groq Context
-    ai_report = generate_marine_report(llm_envelope)
+    try:
+        ai_report = generate_marine_report(llm_envelope)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
     # 7. Return Full Assembled API Struct safely avoiding DB storage
     return {

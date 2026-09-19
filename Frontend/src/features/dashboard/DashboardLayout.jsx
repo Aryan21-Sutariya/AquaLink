@@ -32,6 +32,8 @@ export default function DashboardLayout({ onNavigate }) {
         }
       } catch (err) {
         setError(err.message);
+      } finally {
+        setLoading(false);
       }
     }
     fetchRegions();

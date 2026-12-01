@@ -40,6 +40,11 @@ COPY Backend/speciesId /app/Backend/speciesId
 COPY ml_models/saved/species_cnn.pt /app/ml_models/saved/species_cnn.pt
 COPY data/class_names.json /app/data/class_names.json
 
+# Also expose symlinks under /app/Backend/ so both ../../ and ../ relative env paths resolve
+RUN mkdir -p /app/Backend/data /app/Backend/ml_models/saved && \
+    ln -sf /app/ml_models/saved/species_cnn.pt /app/Backend/ml_models/saved/species_cnn.pt && \
+    ln -sf /app/data/class_names.json /app/Backend/data/class_names.json
+
 WORKDIR /app/Backend
 
 EXPOSE 8080

@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import Navbar from '../../components/Navbar';
 import StatCards from './components/StatCards';
 import ChartPanel from './components/ChartPanel';
+import { API_BASE_URL } from '../../config/api';
 
-const API_BASE = 'http://127.0.0.1:8000/api/marine';
+const API_BASE = `${API_BASE_URL}/api/marine`;
 
 export default function DashboardLayout({ onNavigate }) {
   const [regions, setRegions] = useState([]);

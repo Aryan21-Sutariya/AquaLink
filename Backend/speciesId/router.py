@@ -3,7 +3,8 @@
 # Runs on port 8001 (dataset search runs on 8000)
 
 import logging
-from fastapi import APIRouter, File, Query, UploadFile, HTTPException
+from fastapi import APIRouter, Depends, File, Query, UploadFile, HTTPException
+from auth.deps import get_current_user
 from speciesId import model_loader
 from speciesId import groq_service
 
@@ -58,7 +59,8 @@ async def list_classes():
 # ─────────────────────────────────────────────────────────────────────────────
 @router.post("/analyze", summary="Identify species from an uploaded image")
 async def analyze(
-    file: UploadFile = File(..., description="Image file (JPEG / PNG / WEBP)")
+    file: UploadFile = File(..., description="Image file (JPEG / PNG / WEBP)"),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     Accepts a multipart image upload and returns top-5 species predictions
@@ -115,6 +117,7 @@ async def species_info(
     scientific:    str = Query(..., description="Display scientific name"),
     common:        str = Query("",  description="Common name"),
     family:        str = Query("",  description="Family"),
+    current_user:  dict = Depends(get_current_user),
 ):
     """
     Uses the Groq LLM (Llama-3.3-70b) to produce a rich ecological profile for

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { BarChart2 } from 'lucide-react';
+import { API_BASE_URL } from '../../../config/api';
 
-const API_BASE = 'http://127.0.0.1:8000';
+const API_BASE = API_BASE_URL;
 
 export default function Visualizations({ result }) {
   if (!result || !result.visualization_result || !result.visualization_result.visualizations) return null;

@@ -3,8 +3,9 @@ import Navbar from '../../components/Navbar';
 import FilterControls from './components/FilterControls';
 import ComparisonLineChart from './components/ComparisonLineChart';
 import AnalysisStats from './components/AnalysisStats';
+import { API_BASE_URL } from '../../config/api';
 
-const API_BASE = 'http://127.0.0.1:8000/api/marine';
+const API_BASE = `${API_BASE_URL}/api/marine`;
 
 export default function CrossModuleLayout({ onNavigate }) {
   const [regions, setRegions] = useState([]);

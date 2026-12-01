@@ -3,8 +3,9 @@ import Navbar from '../../components/Navbar';
 import StatCards from './components/StatCards';
 import MapPanel from './components/MapPanel';
 import FiltersPanel from './components/FiltersPanel';
+import { API_BASE_URL } from '../../config/api';
 
-const API_BASE = 'http://127.0.0.1:8000/api/marine';
+const API_BASE = `${API_BASE_URL}/api/marine`;
 
 export default function OceanographicLayout({ onNavigate }) {
   const [regions, setRegions] = useState([]);

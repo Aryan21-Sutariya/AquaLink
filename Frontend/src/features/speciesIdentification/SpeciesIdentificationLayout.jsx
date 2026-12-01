@@ -6,8 +6,9 @@ import SpeciesGrid from './components/SpeciesGrid';
 import SpeciesDatabase from './components/SpeciesDatabase';
 import SpeciesDetailModal from './components/SpeciesDetailModal';
 import { Sparkles, AlertCircle } from 'lucide-react';
+import { API_BASE_URL, authFetch } from '../../config/api';
 
-const API_BASE = 'http://localhost:8000';
+const API_BASE = API_BASE_URL;
 
 /**
  * SpeciesIdentificationLayout
@@ -44,7 +45,7 @@ export default function SpeciesIdentificationLayout({ onNavigate }) {
       const form = new FormData();
       form.append('file', file);
 
-      const res = await fetch(`${API_BASE}/api/species/identify`, {
+      const res = await authFetch(`${API_BASE}/api/species/identify`, {
         method: 'POST',
         body: form,
       });

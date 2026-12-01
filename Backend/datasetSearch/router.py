@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Query, HTTPException
+from fastapi import APIRouter, Depends, Query, HTTPException
+from auth.deps import get_current_user
 from datasetSearch.services.search_service import call_serpapi, process_results
 from datasetSearch.utils.filters import filter_trusted_domains
 import logging
@@ -10,7 +11,10 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 @router.get("/search")
-async def search(query: str = Query(..., min_length=1, description="Search term for marine datasets")):
+async def search(
+    query: str = Query(..., min_length=1, description="Search term for marine datasets"),
+    current_user: dict = Depends(get_current_user),
+):
     logger.info(f"Received search query: {query}")
     if not query.strip():
         raise HTTPException(status_code=400, detail="Query cannot be empty")

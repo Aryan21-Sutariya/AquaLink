@@ -79,6 +79,7 @@ import shutil
 from pathlib import Path
 
 from app.core import constants
+from auth.deps import get_current_user
 from app.core.config import settings
 from app.schemas.compatibility import (
     CompatibilityResult,
@@ -706,6 +707,7 @@ async def upload_dataset(
     metadata: DatasetUploadMetadata = Depends(
         DatasetUploadMetadata.as_form
     ),
+    current_user: dict = Depends(get_current_user),
 ) -> DatasetUploadResponse:
     """
     Run an uploaded dataset through the complete AquaLink pipeline.

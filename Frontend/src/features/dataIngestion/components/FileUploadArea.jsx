@@ -1,7 +1,8 @@
 import React, { useState, useRef } from 'react';
 import { Upload, Loader2 } from 'lucide-react';
+import { API_BASE_URL, authFetch } from '../../../config/api';
 
-const API_BASE = 'http://127.0.0.1:8000';
+const API_BASE = API_BASE_URL;
 
 export default function FileUploadArea({ onUploadStart, onUploadSuccess, onUploadError, isUploading }) {
   const [isDragging, setIsDragging] = useState(false);
@@ -39,7 +40,7 @@ export default function FileUploadArea({ onUploadStart, onUploadSuccess, onUploa
     const formData = new FormData();
     formData.append('file', file);
     try {
-      const res = await fetch(`${API_BASE}/datasets/upload`, {
+      const res = await authFetch(`${API_BASE}/datasets/upload`, {
         method: 'POST',
         body: formData,
       });

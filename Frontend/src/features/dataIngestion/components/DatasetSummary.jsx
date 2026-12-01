@@ -1,6 +1,7 @@
 import React from 'react';
+import { API_BASE_URL } from '../../../config/api';
 
-const API_BASE = 'http://127.0.0.1:8000';
+const API_BASE = API_BASE_URL;
 
 export default function DatasetSummary({ result }) {
   if (!result || !result.summary_result) return null;

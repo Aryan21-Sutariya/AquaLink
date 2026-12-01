@@ -1,6 +1,7 @@
 import logging
 import io
-from fastapi import APIRouter, File, UploadFile, HTTPException
+from fastapi import APIRouter, Depends, File, UploadFile, HTTPException
+from auth.deps import get_current_user
 from ml_models.species_inference import identify_uploaded_fish
 
 logger = logging.getLogger(__name__)
@@ -8,7 +9,10 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 @router.post("/identify", summary="Identify species from uploaded image")
-async def identify_species(file: UploadFile = File(...)):
+async def identify_species(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user),
+):
     # Validate MIME type
     if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(

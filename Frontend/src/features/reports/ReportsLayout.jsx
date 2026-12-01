@@ -5,8 +5,9 @@ import StatCards from './components/StatCards';
 import ExportFormats from './components/ExportFormats';
 import RecentReports from './components/RecentReports';
 import { Sparkles, AlertTriangle, Info, TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { API_BASE_URL, authFetch } from '../../config/api';
 
-const API_BASE = 'http://127.0.0.1:8000/api';
+const API_BASE = `${API_BASE_URL}/api`;
 
 export default function ReportsLayout({ onNavigate }) {
   const [regions, setRegions] = useState([]);
@@ -45,7 +46,7 @@ export default function ReportsLayout({ onNavigate }) {
          parameters: config.parameters
       };
 
-      const res = await fetch(`${API_BASE}/reports/generate`, {
+      const res = await authFetch(`${API_BASE}/reports/generate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)

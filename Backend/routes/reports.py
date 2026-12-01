@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from auth.deps import get_current_user
 from database.connection import get_db
 from database.models import Region, MarineObservation
 from services.reports_groq import generate_marine_report
@@ -60,7 +61,7 @@ def calculate_trend_direction(vals):
     return "Increasing" if diff > 0 else "Decreasing"
 
 @router.post("/generate")
-def generate_report(req: ReportRequest, db: Session = Depends(get_db)):
+def generate_report(req: ReportRequest, db: Session = Depends(get_db), current_user: dict = Depends(get_current_user)):
     r_model = db.query(Region).filter(Region.name == req.region).first()
     if not r_model: raise HTTPException(status_code=404, detail="Invalid region")
     

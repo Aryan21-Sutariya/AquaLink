@@ -4,6 +4,7 @@ import ResultCard from '../components/ResultCard';
 import Loader from '../components/Loader';
 import { DatabaseZap } from 'lucide-react';
 import Navbar from '../../../components/Navbar';
+import { API_BASE_URL, authFetch } from '../../../config/api';
 
 const DatasetSearch = ({ onNavigate }) => {
   const [query, setQuery] = useState('');
@@ -18,7 +19,7 @@ const DatasetSearch = ({ onNavigate }) => {
     setHasSearched(true);
     
     try {
-      const response = await fetch(`http://127.0.0.1:8000/search?query=${encodeURIComponent(query)}`);
+      const response = await authFetch(`${API_BASE_URL}/search?query=${encodeURIComponent(query)}`);
       
       if (!response.ok) {
         throw new Error('Failed to fetch from backend');

@@ -3,8 +3,9 @@ import {
   X, MapPin, Thermometer, Ruler, Shield, UtensilsCrossed,
   Waves, Lightbulb, Loader2, AlertCircle, Copy, Check,
 } from 'lucide-react';
+import { API_BASE_URL, authFetch } from '../../../config/api';
 
-const API_BASE = 'http://localhost:8000';
+const API_BASE = API_BASE_URL;
 
 // ── IUCN status config ────────────────────────────────────────────────────────
 const IUCN_CONFIG = {
@@ -104,7 +105,7 @@ export default function SpeciesDetailModal({ species, imageUrl, onClose }) {
           common:     species.species_name,
           family:     'Unknown',
         });
-        const res = await fetch(`${API_BASE}/species/info?${params}`);
+        const res = await authFetch(`${API_BASE}/species/info?${params}`);
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
           throw new Error(err.detail || `Server error ${res.status}`);

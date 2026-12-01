@@ -20,7 +20,7 @@ async def collect_latest_stormglass_data():
     global _is_collecting
     if _is_collecting:
         logger.warning("Stormglass async collection already in progress. Skipping overlapping schedule block.")
-        return
+        return {"status": "skipped", "reason": "collection_already_in_progress"}
         
     _is_collecting = True
     logger.info("Initializing 15-Minute Stormglass Background Collection.")
@@ -116,6 +116,7 @@ async def collect_latest_stormglass_data():
         db.close()
         _is_collecting = False
         logger.info("Stormglass scheduled run concluded.")
+    return {"status": "completed"}
 
 _scheduler = None
 

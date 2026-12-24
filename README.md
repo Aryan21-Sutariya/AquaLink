@@ -1,6 +1,8 @@
 ﻿# AquaLink Nexus
 
 **Live Deployment:** [https://aqualink-nexus.vercel.app/](https://aqualink-nexus.vercel.app/)
+
+
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-AquaLink%20Nexus-0ea5e9?style=for-the-badge&logo=vercel&logoColor=white)](https://aqualink-nexus.vercel.app/)
 
 AquaLink Nexus is a full-stack marine intelligence and oceanographic analytics platform that unifies live ocean telemetry, dataset ingestion and validation, AI-assisted marine species identification, spatial mapping, cross-parameter correlation analysis, and automated scientific reporting into a single web application.
